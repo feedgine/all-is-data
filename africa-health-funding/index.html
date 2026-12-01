@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Funding Africa's Health Map</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: night-time instrument panel, factual, a little elegiac
+   IDEA: a funding switchboard wired into a map made only of clinics
+   PICTURE: 96,395 real facility dots forming Africa, fanned to country hubs, fed by US/UN hubs over time
+   COLOUR and TYPE: black field, US blue, UN cyan, bridge violet, Africa coral; Plex Sans + Plex Mono for readouts
+   LAYOUT: canvas left two-thirds with timeline under it, ruled side column of counts and log; absent-data band below */
+:root{color-scheme:dark;--bg:#05070b;--ink:#dfe6ee;--mute:#7d8a99;--line:#1b2430;--us:#4d8dff;--un:#5ee6d6;--br:#9a7bff;--af:#ff7a59;--cut:#ff4d5e}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans",system-ui,sans-serif;overflow-x:clip}
+a{color:var(--un)}
+.mono{font-family:"IBM Plex Mono",ui-monospace,monospace}
+header{padding:22px max(3vw,16px) 6px;display:flex;gap:20px;align-items:end;justify-content:space-between;flex-wrap:wrap}
+h1{font-size:clamp(26px,3.4vw,42px);line-height:1.05;margin:0;font-weight:600;text-wrap:balance;max-width:24ch}
+header p{margin:6px 0 0;color:var(--mute);max-width:62ch;font-size:15px}
+.wrap{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:0;border-top:1px solid var(--line);border-bottom:1px solid var(--line);margin-top:14px}
+.stage{border-right:1px solid var(--line);display:flex;flex-direction:column}
+.fig{position:relative;height:min(78vh,860px);min-height:420px}
+.fig>canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:manipulation}
+.yr{position:absolute;right:14px;bottom:12px;text-align:right;pointer-events:none}
+.yr b{display:block;font:500 clamp(40px,6vw,72px)/1 "IBM Plex Mono",monospace;letter-spacing:-.02em}
+.yr span{font-size:13px;color:var(--mute)}
+.cap{position:absolute;left:14px;bottom:12px;right:42%;font-size:14px;color:var(--ink);pointer-events:none;text-shadow:0 1px 6px #000;max-width:60ch}
+.cap small{display:block;color:var(--mute);font-size:13px}
+.tip{position:absolute;pointer-events:none;background:#0c121add;border:1px solid #2a3646;padding:6px 9px;font-size:13px;border-radius:4px;display:none;white-space:nowrap}
+.load{position:absolute;left:14px;top:12px;font-size:13px;color:var(--mute)}
+.ctl{display:flex;gap:10px;align-items:center;padding:10px 14px;border-top:1px solid var(--line);flex-wrap:wrap}
+button{font:500 14px "IBM Plex Sans",sans-serif;color:var(--ink);background:#101823;border:1px solid #2a3646;border-radius:6px;min-height:44px;padding:0 14px;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:2px solid var(--un);outline-offset:2px}
+button[aria-pressed=true]{border-color:var(--un);color:var(--un)}
+input[type=range]{flex:1;min-width:160px;accent-color:var(--un);height:44px}
+aside{padding:16px 18px;display:flex;flex-direction:column;gap:20px}
+aside h2,.band h2{font-size:13px;font-weight:500;color:var(--mute);margin:0 0 8px}
+.bar{display:grid;grid-template-columns:8.5em minmax(0,1fr) 4.2em;gap:8px;align-items:center;font-size:13px;margin:5px 0}
+.bar i{display:block;height:6px;border-radius:3px}
+.bar span:last-child{text-align:right;font-family:"IBM Plex Mono",monospace;white-space:nowrap}
+.bar span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.log{list-style:none;margin:0;padding:0;font-size:13px;max-height:330px;overflow:auto}
+.log li{display:grid;grid-template-columns:3.2em minmax(0,1fr);gap:8px;padding:5px 0;border-bottom:1px solid var(--line);opacity:.35;transition:opacity .4s}
+.log li.on{opacity:1}.log li.now{color:#fff}.log li.now b{color:var(--un)}
+.log b{font:500 13px "IBM Plex Mono",monospace;color:var(--mute)}
+.osm b{display:block;font-size:26px;color:#c8f169;font-weight:500}.osm span{font-size:13px;color:var(--mute)}#spark{width:100%;display:block;margin-top:6px}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;color:var(--mute)}
+.legend span::before{content:"";display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;background:var(--c);vertical-align:-1px}
+.band{padding:clamp(24px,4vw,48px) max(3vw,16px)}
+.gap{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:18px;margin-top:10px}
+.gap div{border-left:2px solid var(--line);padding-left:12px}
+.gap b{display:block;font:500 clamp(26px,3vw,36px)/1.1 "IBM Plex Mono",monospace;color:#fff}
+.gap p{margin:4px 0 0;font-size:14px;color:var(--mute)}
+.lead{max-width:70ch;font-size:16px}
+.lagfig{min-height:0;height:clamp(300px,42vw,440px);margin-top:14px}
+#lagsvg{position:absolute;inset:0;width:100%;height:100%}#lagsvg text{font:12px "IBM Plex Mono",monospace}
+@media(max-width:900px){.fig.lagfig{aspect-ratio:auto;height:340px}}
+.src{font-size:14px;color:var(--mute);max-width:80ch}.src li{margin:4px 0}
+@media(max-width:900px){.wrap{grid-template-columns:minmax(0,1fr)}.stage{border-right:0}.fig{height:auto;aspect-ratio:1/1.32;min-height:0}aside{border-top:1px solid var(--line)}.log{max-height:none}}
+@media(max-width:520px){.yr b{font-size:30px}.yr span{font-size:12px}.cap{font-size:13px;right:38%}}
+</style></head><body>
+<header><div><h1>Who wired Africa's clinics: 80 years of US and UN health funding</h1>
+<p>Every dot is one of 96,395 geolocated public health facilities from the WHO + KEMRI-Wellcome inventory. Lines carry funding channels from the United States and the UN into sub-Saharan Africa, year by year.</p></div>
+<div class="legend" id="legend"></div></header>
+<div class="wrap">
+ <div class="stage">
+  <div class="fig" id="fig"><canvas id="cv" aria-label="Animated network of funders, countries and health facilities"></canvas>
+   <div class="load mono" id="load">Loading facility locations…</div>
+   <div class="yr"><b id="yr">1946</b><span id="cnt">facilities not yet counted</span><span id="osmR" style="display:block;color:#c8f169"></span></div>
+   <div class="cap" id="cap"></div><div class="tip mono" id="tip"></div></div>
+  <div class="ctl"><button id="play" aria-pressed="false">Play</button>
+   <input id="slider" type="range" min="1946" max="2026" step="0.1" value="1946" aria-label="Year">
+   <button id="spd" aria-pressed="false">Speed 1×</button>
+   <button id="snd" aria-pressed="false">Sound on</button></div>
+ </div>
+ <aside>
+  <div><h2>Facilities by level, 2019 inventory</h2><div id="tiers"></div></div>
+  <div><h2>Most facilities listed</h2><div id="top"></div></div>
+  <div><h2>Facilities on OpenStreetMap</h2><div class="osm"><b class="mono" id="osmN">–</b><span id="osmT">Mapping timeline not loaded.</span><svg id="spark" height="56" aria-label="Health facilities on OpenStreetMap over time"></svg></div></div>
+  <div><h2>Milestones</h2><ul class="log" id="log"></ul></div>
+ </aside>
+</div>
+<section class="band" id="lag">
+ <h2>Money first, maps later</h2>
+ <p class="lead">Funding channels opened years before anyone could see where the clinics were. When the OpenStreetMap history starts in 2008, the Global Fund and PEPFAR had already been paying into the region for five or six years. By 2019, when the first full inventory was published, volunteers had mapped 23,073 facilities, about a quarter of it. The mapping grew steadily, about 2,400 to 4,400 facilities a year since 2013. It did not jump during the Ebola outbreak in 2014 or COVID-19 in 2020. The real jumps are bulk uploads in single countries.</p>
+ <div class="fig lagfig"><svg id="lagsvg" role="img" aria-label="Health facilities on OpenStreetMap, 2000 to 2026, with funding milestones"></svg></div>
+ <p class="src" id="lagnote">Green: health facilities on OpenStreetMap, 49 countries, monthly. Dashed line: the 2019 inventory (98,745). Vertical marks: funding channels opening and closing. Grey before 2008: no map history. Nigeria's 2014 rise is two documented bulk imports of eHealth Africa data: 1,087 Kano facilities in June–July and 1,096 Bauchi facilities in September (<a href="https://wiki.openstreetmap.org/wiki/Nigeria_Imports">OpenStreetMap wiki</a>). During the Ebola outbreak, volunteers traced what satellite images show: by late 2014, 123,000 km of roads and 774,000 buildings in Guinea, Liberia and Sierra Leone (<a href="https://blog.mapbox.com/progress-mapping-west-africas-ebola-outbreak-7a0bb73112be">Mapbox</a>), but few clinics. In 2020, Liberia's clinic count rose because iLab Liberia mapped its functional health facilities with a HOT COVID-19 microgrant (<a href="https://geoawesome.com/supporting-coronavirus-response-through-mapping-in-liberia-by-ilab-liberia/">iLab Liberia</a>).</p>
+</section>
+<section class="band" id="listen">
+ <h2>How it sounds</h2>
+ <p class="lead">Press Sound on, then Play. Every sound comes from something drawn on screen; nothing is added for effect.</p>
+ <ul class="src" style="font-size:15px;color:var(--ink)">
+  <li><b>Funding channels.</b> A new funder sounds one tone; while its channel is open it holds a quiet low note. When a channel is cut, the note stops on a short burst of noise.</li>
+  <li><b>Mapping.</b> Each month, a country that gains facilities on OpenStreetMap plucks a note. Northern countries sound higher, and the sound sits left or right where the country sits on the map. Bigger uploads ring longer. Facilities removed from the map sound as noise. A country with no change is silent.</li>
+  <li><b>The undated inventory.</b> The 98,745 facilities have no opening dates, so while they light up in 2019 they sound as breath, not notes. When the count is complete, they sound together as one chord.</li>
+  <li><b>The drone.</b> Two low tones beat against each other. The faster the beating, the more of the 2019 inventory is still missing from the open map.</li>
+ </ul>
+</section>
+<section class="band">
+ <h2>The absent data</h2>
+ <p class="lead">The map has no clock of its own. No facility in the inventory has an opening date, so the time axis here belongs to the money, not the buildings. The clinics stay grey until 2019, the year someone finally counted them in one place. The green rings add a second clock: the month each country's facilities appeared on OpenStreetMap, which records when a volunteer mapped a clinic, not when it opened.</p>
+ <div class="gap">
+  <div><b>98,745</b><p>facilities with no opening date</p></div>
+  <div><b>30,448</b><p>with no owner recorded</p></div>
+  <div><b>2,350</b><p>with no coordinates, so not drawn</p></div>
+  <div><b>7 of 53</b><p>African countries publishing an open facility list (2020 audit)</p></div>
+ </div>
+ <p class="src" style="margin-top:22px">Funding lines show channels into sub-Saharan Africa as a whole, not grants to single countries. North Africa is outside this sub-Saharan inventory.</p>
+</section>
+<section class="band" style="padding-top:0">
+ <h2>Sources</h2>
+ <ul class="src">
+  <li>Facilities: Maina et al., <a href="https://doi.org/10.1038/s41597-019-0142-2">A spatial database of health facilities managed by the public health sector in sub-Saharan Africa</a>, Scientific Data, 2019, via the <a href="https://github.com/afrimapr/afrihealthsites">afrihealthsites</a> R package.</li>
+  <li>Open-data audit: South et al., <a href="https://wellcomeopenresearch.org/articles/5-157">A reproducible picture of open access health facility data in Africa</a>, Wellcome Open Research, 2021.</li>
+  <li>US aid changes: <a href="https://www.kff.org/global-health-policy/the-trump-administrations-foreign-aid-review-status-of-pepfar/">KFF, Status of PEPFAR</a>; <a href="https://www.cgdev.org/sites/default/files/analyzing-usaid-program-disruptions-implications-pepfar-programming-and-beneficiaries.pdf">Center for Global Development, Sept 2025</a>.</li>
+  <li>Funding totals: <a href="https://www.eurekalert.org/news-releases/1091210">IHME Financing Global Health 2025</a>; <a href="https://www.thinkglobalhealth.org/article/the-state-of-global-health-funding-october-2026">Think Global Health, Oct 2026</a>.</li>
+  <li>Africa CDC launch: <a href="https://au.int/sw/node/32016">African Union, Feb 2017</a>.</li>
+  <li>Mapping timeline: OpenStreetMap history via the <a href="https://docs.ohsome.org/ohsome-api/v2/">ohsome API</a> (HeiGIT). Map data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>, ODbL.</li>
+  <li>Founding dates: <a href="https://www.unicef.org/who-we-are/history">UNICEF</a>, <a href="https://www.who.int/about/history">WHO</a>, <a href="https://www.congress.gov/crs-product/IF10261">USAID (CRS)</a>, <a href="https://www.unfpa.org/frequently-asked-questions-about-unfpa">UNFPA</a>, <a href="https://www.who.int/teams/social-determinants-of-health/declaration-of-alma-ata">Alma-Ata</a>, <a href="https://documents1.worldbank.org/curated/en/137131468772452958/pdf/269540Bamako0Increasing0clients0power.pdf">Bamako Initiative</a>, <a href="https://unaidspcbngo.org/about/un-and-unaids/">UNAIDS</a>, <a href="https://www.gavi.org/about-us/our-impact/facts-and-figures">Gavi</a>, <a href="https://www.theglobalfund.org/en/about-the-global-fund/history-of-the-global-fund/">Global Fund</a>, <a href="https://www.bushcenter.org/publications/celebrating-22-years-of-the-presidents-emergency-plan-for-aids-relief">PEPFAR</a>, <a href="https://georgewbush-whitehouse.archives.gov/infocus/malaria/">PMI</a>.</li>
+ </ul>
+</section>
+<footer class="band src" style="padding-top:0">Issue 03 of <a href="https://feedgine.github.io/all-is-data/">all-is-data</a> · Feedgine (Julia Malinina). Text and images <a href="../LICENSE-CONTENT.md">CC BY 4.0</a>, page code <a href="../LICENSE">MIT</a>. Facility data stays under its publisher's terms.</footer>
+<script>
+{
+const C=[{"n":"Nigeria","k":20807,"x":7.52,"y":8.95,"h":1343,"i":"NGA"},{"n":"Democratic Republic of the Congo","k":14586,"x":22.5,"y":-4.43,"h":536,"i":"COD"},{"n":"Tanzania","k":6449,"x":35.29,"y":-5.61,"h":226,"i":"TZA"},{"n":"Kenya","k":6146,"x":36.55,"y":-0.47,"h":402,"i":"KEN"},{"n":"Ethiopia","k":5215,"x":38.46,"y":9.05,"h":161,"i":"ETH"},{"n":"South Africa","k":4303,"x":28.18,"y":-28.53,"h":327,"i":"ZAF"},{"n":"Uganda","k":3792,"x":32.21,"y":0.67,"h":121,"i":"UGA"},{"n":"Cameroon","k":3061,"x":11.19,"y":5.26,"h":184,"i":"CMR"},{"n":"Niger","k":2886,"x":6.92,"y":13.84,"h":41,"i":"NER"},{"n":"Madagascar","k":2677,"x":47.49,"y":-19.18,"h":125,"i":"MDG"},{"n":"Ghana","k":1960,"x":-1.09,"y":6.74,"h":190,"i":"GHA"},{"n":"Cote d'Ivoire","k":1792,"x":-5.42,"y":6.83,"h":429,"i":"CIV"},{"n":"South Sudan","k":1747,"x":30.77,"y":6.23,"h":40,"i":"SSD"},{"n":"Guinea","k":1746,"x":-11.44,"y":10.3,"h":35,"i":"GIN"},{"n":"Burkina Faso","k":1721,"x":-1.9,"y":12.26,"h":62,"i":"BFA"},{"n":"Mozambique","k":1579,"x":35.19,"y":-17.36,"h":61,"i":"MOZ"},{"n":"Angola","k":1575,"x":14.98,"y":-11.22,"h":150,"i":"AGO"},{"n":"Mali","k":1478,"x":-6.44,"y":13.37,"h":29,"i":"MLI"},{"n":"Senegal","k":1347,"x":-16.07,"y":14.66,"h":29,"i":"SEN"},{"n":"Chad","k":1283,"x":16.36,"y":11.9,"h":78,"i":"TCD"},{"n":"Zambia","k":1263,"x":28.41,"y":-13.73,"h":91,"i":"ZMB"},{"n":"Zimbabwe","k":1236,"x":30.92,"y":-18.74,"h":169,"i":"ZWE"},{"n":"Sierra Leone","k":1120,"x":-11.91,"y":8.41,"h":32,"i":"SLE"},{"n":"Somalia","k":879,"x":44.74,"y":4.51,"h":79,"i":"SOM"},{"n":"Benin","k":819,"x":2.27,"y":7.14,"h":49,"i":"BEN"},{"n":"Liberia","k":740,"x":-9.75,"y":6.49,"h":38,"i":"LBR"},{"n":"Burundi","k":665,"x":29.83,"y":-3.28,"h":49,"i":"BDI"},{"n":"Malawi","k":648,"x":34.39,"y":-14.23,"h":82,"i":"MWI"},{"n":"Mauritania","k":645,"x":-12.43,"y":16.61,"h":18,"i":"MRT"},{"n":"Botswana","k":624,"x":25.84,"y":-22.88,"h":29,"i":"BWA"},{"n":"Rwanda","k":572,"x":29.79,"y":-1.96,"h":47,"i":"RWA"},{"n":"Central African Republic","k":555,"x":18.54,"y":5.27,"h":20,"i":"CAF"},{"n":"Gabon","k":542,"x":11.55,"y":-1.21,"h":20,"i":"GAB"},{"n":"Namibia","k":369,"x":16.86,"y":-18.05,"h":36,"i":"NAM"},{"n":"Congo","k":328,"x":14.6,"y":-3.94,"h":16,"i":"COG"},{"n":"Sudan","k":272,"x":32.57,"y":15.58,"h":272,"i":"SDN"},{"n":"Eritrea","k":269,"x":38.76,"y":15.29,"h":17,"i":"ERI"},{"n":"Togo","k":207,"x":1.11,"y":7.7,"h":38,"i":"TGO"},{"n":"Mauritius","k":166,"x":57.59,"y":-20.21,"h":10,"i":"MUS"},{"n":"eSwatini","k":135,"x":31.38,"y":-26.5,"h":6,"i":"SWZ"},{"n":"Lesotho","k":117,"x":27.85,"y":-29.46,"h":20,"i":"LSO"},{"n":"Gambia","k":103,"x":-16.05,"y":13.42,"h":13,"i":"GMB"},{"n":"Cape Verde","k":66,"x":-23.7,"y":15.23,"h":9,"i":"CPV"},{"n":"Comoros","k":66,"x":43.67,"y":-12.1,"h":8,"i":"COM"},{"n":"Djibouti","k":66,"x":42.96,"y":11.56,"h":13,"i":"DJI"},{"n":"Sao Tome and Principe","k":50,"x":6.67,"y":0.31,"h":2,"i":"STP"},{"n":"Equatorial Guinea","k":47,"x":10.52,"y":1.86,"h":18,"i":"GNQ"},{"n":"Seychelles","k":18,"x":55.46,"y":-4.64,"h":1,"i":"SYC"},{"n":"Guinea Bissau","k":8,"x":-15.53,"y":11.97,"h":8,"i":"GNB"}];
+const TIER=[{n:"Unclassified",k:142,c:"#5b6573"},{n:"Health post",k:34070,c:"#8fa3b8"},{n:"Health centre",k:58754,c:"#4fc3ff"},{n:"Provincial hospital",k:5546,c:"#b48cff"},{n:"Central hospital",k:233,c:"#ff6fb1"}];
+const G={us:"#4d8dff",un:"#5ee6d6",br:"#9a7bff",af:"#ff7a59"};
+const N=[
+ {id:"USA",l:"United States",sl:"USA",g:"us",x:.09,y:.06,s:1946,r:9},
+ {id:"UN",l:"United Nations",sl:"UN",g:"un",x:.91,y:.06,s:1946,r:9},
+ {id:"USAID",l:"USAID",g:"us",x:.05,y:.17,s:1961.9,e:2025.5,r:6},
+ {id:"PEPFAR",l:"PEPFAR",g:"us",x:.17,y:.18,s:2003.1,r:6},
+ {id:"PMI",l:"Malaria Initiative",sl:"PMI",g:"us",x:.25,y:.11,s:2005.5,r:5},
+ {id:"UNICEF",l:"UNICEF",g:"un",x:.95,y:.17,s:1946.9,r:6},
+ {id:"WHO",l:"WHO",g:"un",x:.84,y:.18,s:1948.3,r:7},
+ {id:"UNFPA",l:"UNFPA",g:"un",x:.76,y:.11,s:1969.5,r:5},
+ {id:"UNAIDS",l:"UNAIDS",g:"un",x:.67,y:.19,s:1996,r:5},
+ {id:"GAVI",l:"Gavi",g:"br",x:.43,y:.09,s:2000,r:6},
+ {id:"GF",l:"Global Fund",sl:"GFATM",g:"br",x:.57,y:.09,s:2002,r:6},
+ {id:"ACDC",l:"Africa CDC",g:"af",lon:38.75,lat:9.0,s:2017.1,r:6}];
+const E=[["USA","USAID"],["USA","PEPFAR"],["USA","PMI"],["USA","GF",2002],["USA","GAVI",2000,2025.3],["UN","UNICEF"],["UN","WHO"],["UN","UNFPA"],["UN","UNAIDS"],["WHO","GAVI",2000],["UNICEF","GAVI",2000]];
+const F=["USAID","PEPFAR","PMI","UNICEF","WHO","UNFPA","UNAIDS","GAVI","GF","ACDC"];
+const EV=[
+ [1946.9,"UNICEF created by the UN General Assembly.","un"],
+ [1948.3,"World Health Organization founded.","un"],
+ [1961.9,"USAID created; Africa becomes a core region for US health aid.","us"],
+ [1969.5,"UNFPA begins work on maternal and reproductive health.","un"],
+ [1978.7,"Alma-Ata Declaration (WHO + UNICEF): primary health care for all.","un"],
+ [1987.7,"Bamako Initiative: African health ministers, WHO and UNICEF back community-run primary care.","un"],
+ [1990,"Tracking of development assistance for health begins; the US is its largest source from here on.","us"],
+ [1996,"UNAIDS launched.","un"],
+ [2000,"Gavi launched in January 2000, with WHO and UNICEF among its partners.","br"],
+ [2002,"Global Fund to Fight AIDS, Tuberculosis and Malaria established, January 2002.","br"],
+ [2003.1,"PEPFAR announced in January 2003, signed into law in May.","us"],
+ [2004.6,"OpenStreetMap starts. Volunteers will later map Africa's clinics one by one.","osm"],
+ [2005.5,"US President's Malaria Initiative starts.","us"],
+ [2017.1,"Africa CDC launched in Addis Ababa, 31 January 2017.","af"],
+ [2019.55,"WHO + KEMRI-Wellcome publish 98,745 public facilities: the first single geocoded inventory.","af"],
+ [2020.5,"Open-data audit: only 7 of 53 African countries publish an open facility list.","af"],
+ [2021,"Global development assistance for health peaks at $80 billion.","br"],
+ [2025.05,"January: the US freezes foreign aid for a 90-day review.","cut"],
+ [2025.5,"1 July: USAID shut down; global health moves to the State Department. US cuts its health aid 67%.","cut"],
+ [2025.7,"Funding to sub-Saharan Africa falls about 25%. The US withdraws support from Gavi.","cut"],
+ [2026,"Congress funds PEPFAR at $4.8B and the Global Fund at $1.25B for FY2026. UN agency disbursements fall 18%.","us"]];
+const $=id=>document.getElementById(id), cv=$("cv"), fig=$("fig"), ctx=cv.getContext("2d");
+const fmt=n=>n.toLocaleString("en-US");
+$("legend").innerHTML=[["United States",G.us],["UN agencies",G.un],["Joint funds",G.br],["Africa-led",G.af],["Funding cut","#ff4d5e"],["Mapped on OpenStreetMap","#c8f169"]].map(([t,c])=>`<span style="--c:${c}">${t}</span>`).join("");
+$("tiers").innerHTML=TIER.slice(1).concat(TIER[0]).map(t=>`<div class="bar"><span>${t.n}</span><i style="width:${Math.max(1,t.k/58754*100)}%;background:${t.c}"></i><span>${fmt(t.k)}</span></div>`).join("");
+$("top").innerHTML=C.slice(0,8).map(c=>`<div class="bar"><span title="${c.n}">${c.n.replace("Democratic Republic of the Congo","DR Congo")}</span><i style="width:${c.k/C[0].k*100}%;background:#4fc3ff"></i><span>${fmt(c.k)}</span></div>`).join("");
+$("log").innerHTML=EV.map((e,i)=>`<li id="ev${i}"><b>${Math.floor(e[0])}</b><span>${e[1]}</span></li>`).join("");
+let W=0,H=0,dpr=1,P=null,pts=null,lay={};
+const mapR=()=>{const x=W*.03,y=H*.25,w=W*.94,h=H*.73;const lo0=-26,lo1=64,la0=-35.5,la1=27;const s=Math.min(w/(lo1-lo0),h/(la1-la0));const ox=x+(w-s*(lo1-lo0))/2,oy=y+(h-s*(la1-la0))/2;return (lo,la)=>[ox+(lo-lo0)*s,oy+(la1-la)*s]};
+const pos=n=>n.lon!=null?P(n.lon,n.lat):[n.x*W,n.y*H];
+const hubR=k=>1.2+Math.sqrt(k)*.085*Math.max(.55,Math.min(1.3,W/900));
+function layers(){
+ P=mapR();
+ for(const k of ["ghost","lines","lit"]){const o=lay[k]||(lay[k]=document.createElement("canvas"));o.width=W*dpr;o.height=H*dpr;const c=o.getContext("2d");c.setTransform(dpr,0,0,dpr,0,0);c.clearRect(0,0,W,H)}
+ if(!pts)return;
+ const hub=C.map(c=>P(c.x,c.y)),g=lay.ghost.getContext("2d"),l=lay.lines.getContext("2d"),t=lay.lit.getContext("2d");
+ const sz=W<520?.9:1.25;
+ l.strokeStyle="rgba(120,160,200,.05)";l.lineWidth=.5;l.beginPath();
+ g.fillStyle="rgba(150,160,175,.22)";
+ const byT=[[],[],[],[],[]];
+ for(let i=0;i<pts.length;i+=4){const [x,y]=P(pts[i]/100,pts[i+1]/100),h=hub[pts[i+3]];l.moveTo(h[0],h[1]);l.lineTo(x,y);g.fillRect(x,y,sz*.8,sz*.8);byT[pts[i+2]].push(x,y)}
+ l.stroke();
+ for(const ti of [1,2,0,3,4]){t.fillStyle=TIER[ti].c;t.globalAlpha=ti>=3?.95:.7;const a=byT[ti],s=ti>=3?sz*1.8:sz;for(let j=0;j<a.length;j+=2)t.fillRect(a[j]-s/2,a[j+1]-s/2,s,s)}
+}
+function size(){const r=fig.getBoundingClientRect();W=r.width;H=r.height;dpr=Math.min(2,devicePixelRatio||1);cv.width=W*dpr;cv.height=H*dpr;layers()}
+const ro=new ResizeObserver(size);ro.observe(fig);
+const reduce=matchMedia("(prefers-reduced-motion: reduce)").matches;
+let year=reduce?2026:1946,playing=false,speed=1.4,last=0,clock=0;
+const byId=Object.fromEntries(N.map(n=>[n.id,n]));
+const alive=n=>year>=n.s&&!(n.e&&year>=n.e);
+function bez(a,b,c,t){const u=1-t;return [u*u*a[0]+2*u*t*b[0]+t*t*c[0],u*u*a[1]+2*u*t*b[1]+t*t*c[1]]}
+function curve(a,c,col,live,cut,flow){
+ const b=[a[0],c[1]-(c[1]-a[1])*.15];
+ ctx.beginPath();ctx.moveTo(a[0],a[1]);ctx.quadraticCurveTo(b[0],b[1],c[0],c[1]);
+ if(cut){ctx.setLineDash([3,5]);ctx.strokeStyle="rgba(255,77,94,.55)";ctx.lineWidth=1}else{ctx.setLineDash([]);ctx.strokeStyle=col+(live?"88":"00");ctx.lineWidth=1.2}
+ ctx.stroke();ctx.setLineDash([]);
+ if(live&&!cut&&flow){ctx.fillStyle=col;for(let i=0;i<5;i++){const t=((reduce?0:clock*.25)+i/5)%1;const [x,y]=bez(a,b,c,t);ctx.globalAlpha=.9;ctx.beginPath();ctx.arc(x,y,1.8,0,7);ctx.fill()}ctx.globalAlpha=1}
+}
+function frame(ts){
+ const dt=Math.min(.1,(ts-last)/1000||0);last=ts;clock+=dt;
+ const py=year;
+ if(playing){year=Math.min(2026,year+dt*speed);if(year>=2026){playing=false;$("play").textContent="Replay";$("play").setAttribute("aria-pressed","false")}$("slider").value=year}
+ if(AC)sound(py,year,playing);
+ draw();requestAnimationFrame(frame)}
+function draw(){
+ ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,W,H);if(!P)return;
+ const lit=Math.max(0,Math.min(1,(year-2019.4)/.9));
+ ctx.drawImage(lay.ghost,0,0,W,H);
+ ctx.globalAlpha=.35+.65*lit;ctx.drawImage(lay.lines,0,0,W,H);ctx.globalAlpha=1;
+ if(lit>0){const k=P(36.82,-1.29),R=lit*Math.hypot(W,H);ctx.save();ctx.beginPath();ctx.arc(k[0],k[1],R,0,7);ctx.clip();ctx.drawImage(lay.lit,0,0,W,H);ctx.restore();
+  if(lit<1){ctx.strokeStyle="rgba(94,230,214,.5)";ctx.beginPath();ctx.arc(k[0],k[1],R,0,7);ctx.stroke()}}
+ const ssa=P(20,29.5);
+ ctx.strokeStyle="rgba(140,170,210,.13)";ctx.lineWidth=.7;ctx.beginPath();
+ for(const c of C){const h=P(c.x,c.y);ctx.moveTo(ssa[0],ssa[1]);ctx.quadraticCurveTo(h[0],ssa[1]+(h[1]-ssa[1])*.2,h[0],h[1])}ctx.stroke();
+ for(const [a,b,s,e] of E){const A=byId[a],B=byId[b],st=Math.max(s||0,B.s);if(year<st)continue;const cut=(e&&year>=e)||(B.e&&year>=B.e);curve(pos(A),pos(B),G[A.g],true,cut,false)}
+ for(const id of F){const n=byId[id];if(year<n.s)continue;const cut=n.e&&year>=n.e;curve(pos(n),ssa,G[n.g],true,cut,true)}
+ const small=W<520;ctx.font=`${small?10:12}px "IBM Plex Mono",monospace`;ctx.textBaseline="middle";
+ for(const c of C){const h=P(c.x,c.y),r=hubR(c.k);ctx.beginPath();ctx.arc(h[0],h[1],r,0,7);ctx.fillStyle=lit?`rgba(79,195,255,${.15+.5*lit})`:"rgba(120,130,145,.25)";ctx.fill();ctx.strokeStyle=lit?"rgba(220,240,255,.8)":"rgba(150,160,175,.4)";ctx.lineWidth=1;ctx.stroke()}
+ if(OSM){const m=mi(year);if(m>=0)for(const c of C){const s=OSM[c.i];if(!s)continue;const n=s[m],h=P(c.x,c.y),r=hubR(c.k)+2.5,f=Math.min(1,n/c.k);if(n>0){ctx.strokeStyle="rgba(200,241,105,.9)";ctx.lineWidth=1.6;ctx.beginPath();ctx.arc(h[0],h[1],r,-Math.PI/2,-Math.PI/2+f*6.283);ctx.stroke()}
+  const dn=m>0?n-s[m-1]:0;if(dn>0){const a=Math.min(.8,dn/c.k*25+.15);ctx.strokeStyle=`rgba(200,241,105,${a})`;ctx.lineWidth=1;ctx.beginPath();ctx.arc(h[0],h[1],r+3+((year*12)%1)*10,0,7);ctx.stroke()}}}
+ if(lit>.5&&!small){ctx.fillStyle="rgba(230,240,250,.85)";for(const c of C.slice(0,6)){const h=P(c.x,c.y);ctx.fillText(c.n.replace("Democratic Republic of the Congo","DR Congo"),h[0]+hubR(c.k)+5,h[1])}}
+ ctx.beginPath();ctx.arc(ssa[0],ssa[1],5,0,7);ctx.fillStyle="#dfe6ee";ctx.fill();
+ ctx.fillStyle="#7d8a99";ctx.textAlign="center";ctx.fillText("sub-Saharan Africa",ssa[0],ssa[1]-13);
+ for(const n of N){if(year<n.s)continue;const [x,y]=pos(n),cut=n.e&&year>=n.e,age=Math.min(1,(year-n.s)/.6),col=cut?"#ff4d5e":G[n.g];
+  ctx.globalAlpha=cut?.6:1;ctx.beginPath();ctx.arc(x,y,n.r*(.4+.6*age)+(age<1?(1-age)*10:0),0,7);ctx.fillStyle=col+(age<1?"55":"");ctx.fill();
+  ctx.beginPath();ctx.arc(x,y,n.r*(.4+.6*age),0,7);ctx.fillStyle=col;ctx.fill();
+  ctx.fillStyle=cut?"#ff8a95":"#e8eef5";const lab=(small&&n.sl?n.sl:n.l)+(cut?(small?" ✕":" · shut 2025"):""),tw=ctx.measureText(lab).width/2+4;
+  ctx.fillText(lab,Math.max(tw,Math.min(W-tw,x)),y+(n.lon!=null?-n.r-10:n.r+12));ctx.globalAlpha=1}
+ ctx.textAlign="left";
+ $("yr").textContent=Math.floor(year);
+ if(OSM&&Math.floor(year*4)!==draw.lq){draw.lq=Math.floor(year*4);lag()}
+ if(OSM){const m=mi(year),n=m>=0?TOT[m]:0;$("osmR").textContent=m>=0?`${fmt(n)} mapped on OSM`:"";$("osmN").textContent=fmt(n);spark(m)}
+ $("cnt").textContent=lit>=1?"98,745 facilities counted":lit>0?"counting facilities…":"facilities not yet counted";
+ let cur=-1;EV.forEach((e,i)=>{const li=$("ev"+i),on=year>=e[0];li.classList.toggle("on",on);if(on)cur=i});
+ if(cur!==draw.cur){if(draw.cur!=null&&draw.cur>=0)$("ev"+draw.cur).classList.remove("now");if(cur>=0){const li=$("ev"+cur);li.classList.add("now");const box=$("log");if(box.scrollHeight>box.clientHeight)box.scrollTop=li.offsetTop-box.offsetTop-80;$("cap").innerHTML="";const s=document.createElement("small");s.textContent=Math.floor(EV[cur][0]);$("cap").append(s,document.createTextNode(EV[cur][1]))}else $("cap").textContent="";draw.cur=cur}
+}
+$("play").onclick=()=>{if(year>=2026)year=1946;playing=!playing;$("play").textContent=playing?"Pause":"Play";$("play").setAttribute("aria-pressed",playing)};
+$("spd").onclick=()=>{const f=speed===1.4?4.2:1.4;speed=f;$("spd").textContent=f===1.4?"Speed 1×":"Speed 3×";$("spd").setAttribute("aria-pressed",f!==1.4)};
+$("slider").oninput=e=>{year=+e.target.value;playing=false;$("play").textContent="Play";$("play").setAttribute("aria-pressed","false")};
+cv.addEventListener("pointermove",ev=>{if(!P)return;const r=cv.getBoundingClientRect(),x=ev.clientX-r.left,y=ev.clientY-r.top;let best=null,bd=18;for(const c of C){const h=P(c.x,c.y),d=Math.hypot(h[0]-x,h[1]-y)-hubR(c.k);if(d<bd){bd=d;best=c}}const t=$("tip");if(best){t.style.display="block";t.textContent=`${best.n} · ${fmt(best.k)} facilities · ${fmt(best.h)} hospitals`;t.style.left=Math.min(x+12,W-t.offsetWidth-6)+"px";t.style.top=(y+14)+"px"}else t.style.display="none"});
+cv.addEventListener("pointerleave",()=>$("tip").style.display="none");
+let OSM=null,TOT=null,M0=2008,MN=0;
+const mi=y=>OSM?Math.min(MN-1,Math.floor((y-M0)*12)):-1;
+function spark(m){const s=$("spark"),W2=s.clientWidth,H2=56;if(!W2)return;const mx=Math.max(...TOT)||1;const X=i=>i/(MN-1)*W2,Y=v=>H2-4-v/mx*(H2-10);
+ let p="";for(let i=0;i<MN;i++)p+=(i?"L":"M")+X(i).toFixed(1)+","+Y(TOT[i]).toFixed(1);
+ const k=Math.max(0,m);s.innerHTML=`<path d="${p}" fill="none" stroke="#3a4a1f" stroke-width="1.5"/>`+(m>=0?`<path d="${p.split("L").slice(0,k+1).join("L")}" fill="none" stroke="#c8f169" stroke-width="1.5"/><circle cx="${X(k)}" cy="${Y(TOT[k])}" r="3" fill="#c8f169"/>`:"")+`<text x="0" y="${H2}" font-size="11" fill="#7d8a99">${M0}</text><text x="${W2}" y="${H2}" font-size="11" fill="#7d8a99" text-anchor="end">${M0+Math.floor((MN-1)/12)}</text>`}
+const LM=[[2000,"Gavi","br",0],[2002,"Global Fund","br",1],[2003.1,"PEPFAR","us",2],[2005.5,"PMI","us",0],[2014.2,"Ebola","mute",1],[2017.1,"Africa CDC","af",0,1],[2019.55,"Inventory","af",1,1],[2020.2,"COVID-19","mute",2],[2025.5,"USAID shut","cut",0,1]];
+function lag(){const s=$("lagsvg");if(!s||!OSM)return;const W2=s.clientWidth,H2=s.clientHeight;if(!W2)return;const sm=W2<560;
+ const pl=sm?8:12,pr=sm?44:64,pt=sm?54:62,pb=28,x0=2000,x1=2026.95,ymax=100000;
+ const X=y=>pl+(y-x0)/(x1-x0)*(W2-pl-pr),Y=v=>pt+(1-v/ymax)*(H2-pt-pb);
+ const col={us:G.us,br:G.br,af:G.af,un:G.un,cut:"#ff4d5e",mute:"#7d8a99"};
+ let h=`<rect x="${X(x0)}" y="${pt}" width="${X(2008)-X(x0)}" height="${H2-pt-pb}" fill="#ffffff" opacity=".035"/>`;
+ if(!sm)h+=`<text x="${(X(x0)+X(2008))/2}" y="${Y(50000)}" fill="#55606d" text-anchor="middle">no map history</text>`;
+ for(const v of [25000,50000,75000])h+=`<line x1="${pl}" x2="${W2-pr}" y1="${Y(v)}" y2="${Y(v)}" stroke="#1b2430"/><text x="${W2-pr+6}" y="${Y(v)+4}" fill="#7d8a99">${v/1000}k</text>`;
+ h+=`<line x1="${X(2019.55)}" x2="${W2-pr}" y1="${Y(98745)}" y2="${Y(98745)}" stroke="#dfe6ee" stroke-dasharray="4 4" opacity=".6"/><text x="${W2-pr+6}" y="${Y(98745)+4}" fill="#dfe6ee">98.7k</text>`;
+ for(const y of [2000,2005,2010,2015,2020,2025])if(!sm||y%10==0)h+=`<text x="${X(y)}" y="${H2-8}" fill="#7d8a99" text-anchor="${y==x0?"start":"middle"}">${y}</text>`;
+ const L=sm?LM.filter(m=>!["PMI","Africa CDC","Ebola"].includes(m[1])):LM;
+ L.forEach(m=>{const x=X(m[0]),c=col[m[2]],ty=14+m[3]*15,end=m[4];h+=`<line x1="${x}" x2="${x}" y1="${ty+4}" y2="${H2-pb}" stroke="${c}" stroke-width="1" ${m[2]=="mute"?'stroke-dasharray="2 4"':''} opacity=".8"/><text x="${end?x-3:x+3}" y="${ty}" fill="${c}" text-anchor="${end?"end":"start"}">${m[1]}</text>`});
+ let p="",a="";for(let i=0;i<MN;i++){const x=X(M0+i/12).toFixed(1),y=Y(TOT[i]).toFixed(1);p+=(i?"L":"M")+x+","+y}
+ a=p+`L${X(M0+(MN-1)/12)},${Y(0)}L${X(M0)},${Y(0)}Z`;
+ h+=`<path d="${a}" fill="#c8f169" opacity=".12"/><path d="${p}" fill="none" stroke="#c8f169" stroke-width="2"/>`;
+ const jumps=[];for(const i in OSM){const s=OSM[i];for(let m=1;m<MN;m++){const d=s[m]-s[m-1];if(d>700)jumps.push([d,i,m])}}
+ jumps.sort((a,b)=>b[0]-a[0]);const seen=new Set(),nm=Object.fromEntries(C.map(c=>[c.i,c.n.replace("Democratic Republic of the Congo","DR Congo")]));
+ let k=0;for(const [d,i,m] of jumps){if(seen.has(i)||k>=(sm?2:4))continue;seen.add(i);k++;const x=X(M0+m/12),y=Y(TOT[m]);h+=`<circle cx="${x}" cy="${y}" r="3.5" fill="none" stroke="#c8f169"/><text x="${x-6}" y="${y-8-(k%2)*14}" fill="#c8f169" text-anchor="end">${nm[i]} +${fmt(d)}</text>`}
+ const yr=Math.min(year,M0+(MN-1)/12);if(year>=x0)h+=`<line x1="${X(Math.min(year,x1))}" x2="${X(Math.min(year,x1))}" y1="${pt-6}" y2="${H2-pb}" stroke="#fff" opacity=".35"/>`;
+ s.innerHTML=h}
+const lro=new ResizeObserver(lag);lro.observe($("lagsvg"));
+/* ---- sound: the data plays it (SOUND.md, option 1) ---- */
+let AC=null,OUT=null,DR=null,CH={},BR=null,chordDone=false,lastM=null;
+const PENT=[220,261.63,293.66,329.63,392,440,523.25,587.33,659.25,783.99];
+const NOTE={USAID:0,PEPFAR:1,PMI:2,GAVI:3,GF:3,UNICEF:4,WHO:5,UNFPA:6,UNAIDS:7,ACDC:8};
+function impulse(c,s){const n=c.sampleRate*s,b=c.createBuffer(2,n,c.sampleRate);for(let ch=0;ch<2;ch++){const d=b.getChannelData(ch);for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/n,3)}return b}
+function audioInit(){AC=new (window.AudioContext||window.webkitAudioContext)();
+ const comp=AC.createDynamicsCompressor();comp.threshold.value=-14;comp.ratio.value=4;
+ const m=AC.createGain();m.gain.value=.8;const rv=AC.createConvolver();rv.buffer=impulse(AC,2.2);const wet=AC.createGain();wet.gain.value=.28;
+ OUT=AC.createGain();OUT.connect(comp);OUT.connect(rv);rv.connect(wet);wet.connect(comp);comp.connect(m);m.connect(AC.destination);
+ const g=AC.createGain();g.gain.value=0;g.connect(OUT);const o1=AC.createOscillator(),o2=AC.createOscillator();o1.frequency.value=55;o2.frequency.value=56;o1.connect(g);o2.connect(g);o1.start();o2.start();DR={g,o2};
+ const nb=AC.createBuffer(1,AC.sampleRate*2,AC.sampleRate),nd=nb.getChannelData(0);for(let i=0;i<nd.length;i++)nd[i]=Math.random()*2-1;AC.nb=nb;
+ lastM=null}
+function tone(f,dur,vol,pan=0,when=0){window.__snd=(window.__snd||0)+1;const t=AC.currentTime+when,o=AC.createOscillator(),o2=AC.createOscillator(),g=AC.createGain(),g2=AC.createGain(),p=AC.createStereoPanner();
+ o.frequency.value=f;o2.frequency.value=f*2;g2.gain.value=.12;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+.006);g.gain.exponentialRampToValueAtTime(.0001,t+dur);
+ p.pan.value=pan;o.connect(g);o2.connect(g2);g2.connect(g);g.connect(p);p.connect(OUT);o.start(t);o2.start(t);o.stop(t+dur+.05);o2.stop(t+dur+.05)}
+function tick(vol=.12,f=1800,pan=0){window.__tick=(window.__tick||0)+1;const t=AC.currentTime,s=AC.createBufferSource(),bp=AC.createBiquadFilter(),g=AC.createGain(),p=AC.createStereoPanner();
+ s.buffer=AC.nb;bp.type="bandpass";bp.frequency.value=f;bp.Q.value=6;g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.0001,t+.12);p.pan.value=pan;
+ s.connect(bp);bp.connect(g);g.connect(p);p.connect(OUT);s.start(t,Math.random());s.stop(t+.15)}
+function breath(level){if(!BR){const s=AC.createBufferSource(),lp=AC.createBiquadFilter(),g=AC.createGain();s.buffer=AC.nb;s.loop=true;lp.type="lowpass";lp.frequency.value=700;g.gain.value=0;s.connect(lp);lp.connect(g);g.connect(OUT);s.start();BR={g,s}}
+ BR.g.gain.setTargetAtTime(level,AC.currentTime,.15)}
+function channel(id,on){const n=byId[id];let c=CH[id];
+ if(on&&!c){const o=AC.createOscillator(),g=AC.createGain(),p=AC.createStereoPanner();o.frequency.value=PENT[NOTE[id]]/2;g.gain.value=0;p.pan.value=(pos(n)[0]/W)*2-1;o.connect(g);g.connect(p);p.connect(OUT);o.start();g.gain.setTargetAtTime(.012,AC.currentTime,.4);CH[id]={o,g}}
+ if(!on&&c){c.g.gain.cancelScheduledValues(AC.currentTime);c.g.gain.setTargetAtTime(0,AC.currentTime,.01);c.o.stop(AC.currentTime+.2);delete CH[id]}}
+const panX=lon=>Math.max(-1,Math.min(1,(lon-19)/30));
+const pitchLat=lat=>PENT[Math.max(0,Math.min(9,Math.round((lat+35)/60*9)))];
+function sound(py,y,live){sound.next=sound.next||0;
+ // funding channels: a funder appearing is a tone; a live channel is a quiet partial; a cut is a noise tick and the partial stops
+ for(const id of F){const n=byId[id],on=y>=n.s&&!(n.e&&y>=n.e);
+  if(live&&py<n.s&&y>=n.s)tone(PENT[NOTE[id]],1.4,.18,(pos(n)[0]/W)*2-1);
+  if(live&&n.e&&py<n.e&&y>=n.e)tick(.3,900,(pos(n)[0]/W)*2-1);
+  channel(id,on)}
+ if(live&&py<2025.3&&y>=2025.3)tick(.25,1100,0); // US support to Gavi ends
+ // drone: the whole map; detune = the share of the 2019 inventory not yet on OpenStreetMap
+ const m=OSM?mi(y):-1,share=m>=0?TOT[m]/98745:0;
+ DR.o2.frequency.setTargetAtTime(55+.25+3*(1-share),AC.currentTime,.3);DR.g.gain.setTargetAtTime(.03+.05*share,AC.currentTime,.3);
+ // the inventory has no dates: its 98,745 rows breathe while they light up, then sound as one chord
+ const lit=Math.max(0,Math.min(1,(y-2019.4)/.9));breath(live&&lit>0&&lit<1?.05+.05*lit:0);
+ if(live&&lit>=1&&!chordDone){chordDone=true;[220,329.63,440,523.25].forEach((f,i)=>tone(f,4,.08,(i-1.5)/2,i*.18))}
+ if(y<2019.4)chordDone=false;
+ // mapping: each country's new facilities this month are a pluck (pitch = latitude, pan = longitude); removed facilities are a tick; no change is silence
+ if(!OSM||m<0){lastM=m;return}
+ if(!live||lastM==null||m<lastM||m-lastM>24){lastM=m;return}
+ const ev=[];for(let k=lastM+1;k<=m;k++)for(const c of C){const s=OSM[c.i];if(!s)continue;const d=s[k]-(s[k-1]||0);if(d)ev.push([d,c])}
+ lastM=m;
+ ev.sort((a,b)=>Math.abs(b[0])-Math.abs(a[0]));
+ if(AC.currentTime<sound.next)return; // many countries change at once: group them per frame, at most ~12 voices a second (SOUND.md, option 2 rule)
+ const busy=ev.length;sound.next=AC.currentTime+.08;
+ ev.slice(0,busy>6?3:busy>2?2:1).forEach(([d,c],i)=>{if(d>0)tone(pitchLat(c.y),.35+Math.min(1.05,Math.log10(d+1)*.4),.05+Math.min(.13,Math.log10(d+1)*.05),panX(c.x),i*.03);else tick(.08+Math.min(.2,Math.log10(-d+1)*.07),2600,panX(c.x))})}
+$("snd").onclick=async()=>{const b=$("snd");try{if(!AC)audioInit();
+ if(b.getAttribute("aria-pressed")==="true"){await AC.suspend();b.textContent="Sound on";b.setAttribute("aria-pressed","false")}
+ else{await AC.resume();b.textContent="Sound off";b.setAttribute("aria-pressed","true")}}catch(e){b.textContent="No audio"}};
+(async()=>{try{const r=await fetch("osm_history.csv");if(!r.ok)return;const L=(await r.text()).trim().split("\n");const o={};let mx=0;
+ for(const ln of L.slice(1)){const [i,m,n]=ln.split(",");(o[i]||(o[i]=[]))[+m]=+n;mx=Math.max(mx,+m)}
+ MN=mx+1;TOT=new Array(MN).fill(0);for(const i in o){const a=o[i];for(let m=0;m<MN;m++){a[m]=a[m]??(m?a[m-1]:0);TOT[m]+=a[m]}}
+ OSM=o;lag();$("osmT").textContent=`health facilities mapped on OpenStreetMap in the 49 countries, ${M0}–${M0+Math.floor(mx/12)}. Rings on each country hub show the mapped share of the 2019 inventory.`}catch(e){}})();
+requestAnimationFrame(frame);
+(async()=>{try{const res=await fetch("facilities.csv");const rd=res.body.getReader();let got=0,parts=[];for(;;){const {done,value}=await rd.read();if(done)break;parts.push(value);got+=value.length;$("load").textContent=`Loading facility locations… ${(got/1e6).toFixed(1)} MB`}
+ const txt=new TextDecoder().decode(await new Blob(parts).arrayBuffer());const L=txt.split("\n");pts=new Int16Array((L.length-1)*4);let j=0;for(let i=1;i<L.length;i++){const a=L[i].split(",");if(a.length<4)continue;pts[j++]=+a[0];pts[j++]=+a[1];pts[j++]=+a[2];pts[j++]=+a[3]}pts=pts.subarray(0,j);
+ $("load").textContent="";layers()}catch(e){$("load").textContent="Facility locations could not load."}})();
+}
+</script></body></html>

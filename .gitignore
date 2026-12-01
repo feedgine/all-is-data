@@ -10,3 +10,4 @@ node_modules/
 **/explorer/bundle.js
 # os
 .DS_Store
+**/data/osm_raw/
